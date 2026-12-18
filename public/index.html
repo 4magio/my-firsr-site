@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Products</title>
+<style>
+body{font-family:sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:6px;text-align:left}
+input{width:100%;box-sizing:border-box}form{display:grid;grid-template-columns:2fr 3fr 1fr 1fr auto;gap:6px;margin-bottom:1rem}
+#err{color:#b00}
+</style></head><body>
+<h1>Products</h1><div id="err"></div>
+<form id="add"><input name="name" placeholder="Name" required><input name="description" placeholder="Description">
+<input name="price" type="number" step="0.01" min="0" placeholder="Price" required>
+<input name="quantity" type="number" min="0" step="1" placeholder="Qty" required><button>Add</button></form>
+<table><thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Price</th><th>Qty</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const api='/api/products', rows=document.getElementById('rows'), err=document.getElementById('err');
+async function call(method,url,body){
+  const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||r.statusText)}
+  return r.status===204?null:r.json();
+}
+const inp=(v,t='text')=>{const i=document.createElement('input');i.type=t;i.value=v;if(t==='number')i.step='any';return i};
+function render(list){
+  rows.innerHTML='';
+  for(const p of list){
+    const tr=document.createElement('tr'),cells=[inp(p.name),inp(p.description),inp(p.price,'number'),inp(p.quantity,'number')];
+    tr.append(Object.assign(document.createElement('td'),{textContent:p.id}));
+    cells.forEach(c=>{const td=document.createElement('td');td.append(c);tr.append(td)});
+    const td=document.createElement('td'),save=document.createElement('button'),del=document.createElement('button');
+    save.textContent='Save';del.textContent='Delete';td.append(save,del);tr.append(td);
+    save.onclick=()=>act(()=>call('PUT',`${api}/${p.id}`,{name:cells[0].value,description:cells[1].value,price:Number(cells[2].value),quantity:Number(cells[3].value)}));
+    del.onclick=()=>act(()=>call('DELETE',`${api}/${p.id}`));
+    rows.append(tr);
+  }
+}
+async function load(){render(await call('GET',api))}
+async function act(fn){err.textContent='';try{await fn();await load()}catch(e){err.textContent=e.message}}
+document.getElementById('add').onsubmit=e=>{e.preventDefault();const f=e.target;
+  act(()=>call('POST',api,{name:f.name.value,description:f.description.value,price:Number(f.price.value),quantity:Number(f.quantity.value)})).then(()=>f.reset())};
+load().catch(e=>err.textContent=e.message);
+</script></body></html>
